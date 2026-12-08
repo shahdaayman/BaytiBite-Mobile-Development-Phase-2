@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { PropsWithChildren } from 'react';
+import React, { PropsWithChildren, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
+  ImageResizeMode,
   Pressable,
   ScrollView,
   Text,
@@ -86,6 +88,7 @@ export const Field = ({
   keyboardType,
   maxLength,
   autoComplete,
+  autoCapitalize,
 }: any) => (
   <View className="mb-3">
   <View className={`flex-row items-center rounded-2xl border bg-white px-4 ${error?'border-red-500':'border-[#E7DCCB]'}`}>
@@ -101,6 +104,7 @@ export const Field = ({
       keyboardType={keyboardType}
       maxLength={maxLength}
       autoComplete={autoComplete}
+      autoCapitalize={autoCapitalize}
     />
     {onToggleSecureText?<Pressable accessibilityRole="button" accessibilityLabel={secureTextEntry?'Show password':'Hide password'} onPress={onToggleSecureText} className="h-10 w-10 items-center justify-center"><Ionicons name={secureTextEntry?'eye-outline':'eye-off-outline'} size={20} color="#766F66"/></Pressable>:null}
   </View>
@@ -121,16 +125,86 @@ export const Badge = ({
     </Text>
   </View>
 );
+// Remote image with a neutral placeholder when the address is missing, not HTTPS, or
+// fails to load. The placeholder never stands in for business data such as a photo of
+// a different meal.
+export function RemoteImage({
+  uri,
+  className = 'h-28 w-full',
+  resizeMode = 'cover',
+  label = 'Image unavailable',
+}: {
+  uri?: string | null;
+  className?: string;
+  resizeMode?: ImageResizeMode;
+  label?: string;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const usable = typeof uri === 'string' && /^https:\/\/[^\s]+$/i.test(uri) && failed !== uri;
+  if (!usable)
+    return (
+      <View
+        accessibilityRole="image"
+        accessibilityLabel={label}
+        className={`${className} items-center justify-center bg-sand`}
+      >
+        <Ionicons name="image-outline" size={22} color="#9B948B" />
+      </View>
+    );
+  return (
+    <Image
+      source={{ uri }}
+      className={`${className} bg-sand`}
+      resizeMode={resizeMode}
+      onError={() => setFailed(uri)}
+    />
+  );
+}
 export const MealImage = ({
   uri,
   className = 'h-28 w-full',
 }: {
   uri: string;
   className?: string;
-}) => (
-  <Image
-    source={{ uri }}
-    className={`${className} bg-sand`}
-    resizeMode="cover"
-  />
-);
+}) => <RemoteImage uri={uri} className={className} label="Meal photo unavailable" />;
+
+// Footer for paginated lists: offers the next page, shows progress, and keeps a retry
+// available when a later page fails, without hiding records already shown.
+export const LoadMore = ({
+  hasMore,
+  loading,
+  error,
+  onPress,
+}: {
+  hasMore: boolean;
+  loading: boolean;
+  error?: { title: string; message: string } | null;
+  onPress: () => void;
+}) => {
+  if (loading)
+    return (
+      <View className="items-center py-4">
+        <ActivityIndicator color="#EF6C00" />
+      </View>
+    );
+  if (error)
+    return (
+      <View className="mb-6 rounded-2xl bg-[#FFF1EE] p-4">
+        <Text className="font-bold text-[#8F1D18]">{error.title}</Text>
+        <Text className="mt-1 text-sm text-[#8F1D18]">{error.message}</Text>
+        <Pressable accessibilityRole="button" onPress={onPress} className="mt-3 self-start rounded-xl bg-white px-4 py-2">
+          <Text className="font-bold text-orange">Try again</Text>
+        </Pressable>
+      </View>
+    );
+  if (!hasMore) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="mb-6 items-center rounded-2xl border border-[#E7DCCB] bg-white py-3"
+    >
+      <Text className="font-bold text-orange">Load more</Text>
+    </Pressable>
+  );
+};

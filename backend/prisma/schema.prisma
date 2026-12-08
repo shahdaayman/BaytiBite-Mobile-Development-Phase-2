@@ -56,6 +56,8 @@ model User {
   supportTickets          SupportTicket[]              @relation("CustomerSupportTickets")
   supportMessages         SupportMessage[]             @relation("SupportMessageSender")
   authSessions            AuthSession[]
+
+  @@index([role, createdAt, id])
 }
 
 model AuthSession {
@@ -117,6 +119,8 @@ model Kitchen {
   name    String
   details Json
   meals   Meal[]
+
+  @@index([name, id])
 }
 
 model Category {
@@ -142,6 +146,7 @@ model Meal {
   reviews      Review[]
 
   @@index([featuredRank])
+  @@index([name, id])
 }
 
 model Favorite {
@@ -177,7 +182,7 @@ model Address {
 model Order {
   id                  String               @id @default(uuid())
   userId              String
-  user                User                 @relation(fields: [userId], references: [id])
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
   address             String
   payment             String
   total               Int
@@ -193,14 +198,18 @@ model Order {
   deliveryAssignment  DeliveryAssignment?
   paymentRecord       Payment?
   supportTickets      SupportTicket[]
+
+  @@index([userId, placedAt, id])
+  @@index([placedAt, id])
+  @@index([status, placedAt, id])
 }
 
 model SupportTicket {
   id         String              @id @default(uuid())
   customerId String
-  customer   User                @relation("CustomerSupportTickets", fields: [customerId], references: [id], onDelete: Cascade)
+  customer   User                @relation("CustomerSupportTickets", fields: [customerId], references: [id], onDelete: Restrict)
   orderId    String?
-  order      Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  order      Order?              @relation(fields: [orderId], references: [id], onDelete: Restrict)
   subject    String
   category   String
   status     SupportTicketStatus @default(OPEN)
@@ -212,12 +221,15 @@ model SupportTicket {
   @@index([customerId, createdAt])
   @@index([status, updatedAt])
   @@index([orderId])
+  @@index([customerId, updatedAt, id])
+  @@index([updatedAt, id])
+  @@index([status, updatedAt, id])
 }
 
 model SupportMessage {
   id        String        @id @default(uuid())
   ticketId  String
-  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
   senderId  String
   sender    User          @relation("SupportMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
   message   String
@@ -225,6 +237,7 @@ model SupportMessage {
 
   @@index([ticketId, createdAt])
   @@index([senderId])
+  @@index([ticketId, createdAt, id])
 }
 
 model FrequentlyAskedQuestion {
@@ -239,12 +252,14 @@ model FrequentlyAskedQuestion {
 
   @@index([published, displayOrder])
   @@index([category, displayOrder])
+  @@index([published, displayOrder, createdAt, id])
+  @@index([displayOrder, createdAt, id])
 }
 
 model Payment {
   id                    String                 @id @default(uuid())
   orderId               String                 @unique
-  order                 Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order                 Order                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
   method                PaymentMethod
   amount                Int
   currency              String                 @default("EGP")
@@ -255,20 +270,22 @@ model Payment {
   updatedAt             DateTime               @updatedAt
   confirmedAt           DateTime?
   confirmedById         String?
-  confirmedBy           User?                  @relation("PaymentConfirmedBy", fields: [confirmedById], references: [id])
+  confirmedBy           User?                  @relation("PaymentConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict)
   providerEvents        PaymentProviderEvent[]
   initiationState       String                 @default("IDLE")
   initiationKey         String?                @unique
   initiationStartedAt   DateTime?
 
   @@index([status, method])
+  @@index([createdAt, id])
+  @@index([status, createdAt, id])
 }
 
 model PaymentProviderEvent {
   id              String   @id @default(uuid())
   providerEventId String   @unique
   paymentId       String
-  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   receivedAt      DateTime @default(now())
 
   @@index([paymentId, receivedAt])
@@ -281,8 +298,8 @@ model OrderStatusHistory {
   newStatus      String
   updatedById    String
   createdAt      DateTime @default(now())
-  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  updatedBy      User     @relation(fields: [updatedById], references: [id])
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  updatedBy      User     @relation(fields: [updatedById], references: [id], onDelete: Restrict)
 
   @@index([orderId, createdAt])
 }
@@ -311,8 +328,8 @@ model DeliveryAssignment {
   riderId     String
   assignedAt  DateTime  @default(now())
   completedAt DateTime?
-  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  rider       Rider     @relation(fields: [riderId], references: [id])
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  rider       Rider     @relation(fields: [riderId], references: [id], onDelete: Restrict)
 
   @@index([riderId, completedAt])
 }
@@ -326,14 +343,19 @@ model Review {
   comment    String?
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt
-  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  meal       Meal              @relation(fields: [mealId], references: [id], onDelete: Cascade)
-  order      Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Set when the author deletes the review. The row and any moderation record are
+  // kept as history; deleted reviews are excluded from every customer-facing query.
+  deletedAt  DateTime?
+  user       User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  meal       Meal              @relation(fields: [mealId], references: [id], onDelete: Restrict)
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
   moderation ReviewModeration?
 
   @@unique([userId, mealId, orderId])
   @@index([mealId, createdAt])
   @@index([orderId])
+  @@index([mealId, createdAt, id])
+  @@index([createdAt, id])
 }
 
 model ReviewModeration {
@@ -342,8 +364,8 @@ model ReviewModeration {
   moderatorId String
   reason      String
   createdAt   DateTime @default(now())
-  review      Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  moderator   User     @relation(fields: [moderatorId], references: [id])
+  review      Review   @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  moderator   User     @relation(fields: [moderatorId], references: [id], onDelete: Restrict)
 
   @@index([moderatorId, createdAt])
 }
@@ -351,8 +373,8 @@ model ReviewModeration {
 model OrderItem {
   orderId   String
   mealId    String
-  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  meal      Meal   @relation(fields: [mealId], references: [id])
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  meal      Meal   @relation(fields: [mealId], references: [id], onDelete: Restrict)
   quantity  Int
   unitPrice Int
 

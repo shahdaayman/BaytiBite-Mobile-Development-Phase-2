@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {validEmail,validPassword,passwordChecks,signupError,utf8ByteLength,cartTotal} = require('../.test-build/validation.js');
+const {validEmail,validPassword,passwordChecks,signupError,utf8ByteLength,cartTotal} = require('../.test-build/utils/validation.js');
 test('invalid email is rejected', () => { assert.equal(validEmail('invalid-email'), false); assert.equal(validEmail('customer@example.com'), true); });
 test('strong password satisfies every requirement',()=>{const checks=passwordChecks('BaytiBite1!');assert.equal(validPassword('BaytiBite1!'),true);assert.ok(Object.values(checks).every(Boolean))});
 test('password requires an uppercase letter',()=>assert.equal(passwordChecks('baytibite1!').uppercase,false));

@@ -1,40 +1,25 @@
-import { useEffect,useState } from 'react';
+import {useState} from 'react';
+import {useAppStateRepository} from '../repositories/AppStateRepository';
+import {HistoryOrder,OrderHistoryFilter,orderService} from '../services/orders';
+import {usePaginatedList} from './usePaginatedList';
 
-import { useAppStateRepository } from '../repositories/AppStateRepository';
-import type {EligibleReviewItem} from '../models/types';
-import {reviewService} from '../services/reviews';
-import {logError} from '../utils/errors';
-
-export function useOrderHistoryViewModel() {
-  const {meals,hydrated}=useAppStateRepository();
-  const { state, setState } = useAppStateRepository();
-  const [filter, setFilter] = useState('All');
-  const [eligibleReviews,setEligibleReviews]=useState<EligibleReviewItem[]>([]);
-  async function refreshReviewEligibility(){try{setEligibleReviews(await reviewService.eligible())}catch(cause){logError('load review eligibility',cause)}}
-  useEffect(()=>{void refreshReviewEligibility()},[state.orders]);
-  const orders = state.orders.filter(
-    (order) =>
-      filter === 'All' ||
-      (filter === 'Ongoing'
-        ? !['Delivered', 'Cancelled'].includes(order.status)
-        : order.status === 'Delivered'),
-  );
+export const ORDER_HISTORY_FILTERS:OrderHistoryFilter[]=['All','Ongoing','Delivered'];
+// Order history is loaded page by page from the server with the selected filter, so
+// older orders remain reachable however many the customer has placed.
+export function useOrderHistoryViewModel(){
+  const {meals,hydrated,state,setState}=useAppStateRepository();
+  const [filter,setFilter]=useState<OrderHistoryFilter>('All');
+  const list=usePaginatedList<HistoryOrder>(cursor=>orderService.history(filter,cursor),[filter,state.orders]);
   return {
-    filter,
-    setFilter,
-    orders,
-    hydrated,
-    mealFor: (mealId?: string) => meals.find((meal) => meal.id === mealId),
-    reviewFor:(orderId:string,mealId:string)=>eligibleReviews.find(item=>item.orderId===orderId&&item.mealId===mealId),
-    refreshReviewEligibility,
-    isComplete: (status: string) => ['Delivered', 'Cancelled'].includes(status),
-    reorder(orderId: string) {
-      setState((current) => {
-        const order = current.orders.find((item) => item.id === orderId);
-        return order
-          ? { ...current, cart: order.items.map((item) => ({ ...item })) }
-          : current;
-      });
-    },
+    filter,setFilter,filters:ORDER_HISTORY_FILTERS,
+    orders:list.items,
+    hydrated:hydrated&&!list.loading,
+    loading:list.loading,error:list.error,refresh:list.refresh,
+    hasMore:list.hasMore,loadingMore:list.loadingMore,loadMoreError:list.loadMoreError,loadMore:list.loadMore,
+    mealFor:(mealId?:string)=>meals.find(meal=>meal.id===mealId),
+    reviewFor:(orderId:string,mealId:string)=>{const order=list.items.find(item=>item.id===orderId);if(!order||order.status!=='Delivered')return undefined;return {orderId,mealId,review:order.reviews.find(review=>review.mealId===mealId)??null}},
+    refreshReviewEligibility:list.refresh,
+    isComplete:(status:string)=>['Delivered','Cancelled'].includes(status),
+    reorder(orderId:string){const order=list.items.find(item=>item.id===orderId);if(order)setState(current=>({...current,cart:order.items.map(item=>({mealId:item.mealId,quantity:item.quantity}))}))},
   };
 }

@@ -1,0 +1,13 @@
+const test=require('node:test');const assert=require('node:assert/strict');
+const modulePromise=import('../backend/src/reviews.js');
+const delivered={id:'o1',userId:'u1',status:'Delivered',items:[{mealId:'m1'}]};
+test('valid review submission input and eligibility',async()=>{const {reviewInput,reviewEligibility}=await modulePromise;assert.deepEqual(reviewInput({rating:5,comment:' Great '}),{rating:5,comment:'Great'});assert.equal(reviewEligibility(delivered,'u1','m1'),'eligible')});
+test('invalid rating is rejected',async()=>{const {reviewInput}=await modulePromise;for(const rating of [0,6,2.5,'5'])assert.throws(()=>reviewInput({rating}))});
+test('excessive comment length is rejected',async()=>{const {reviewInput}=await modulePromise;assert.throws(()=>reviewInput({rating:4,comment:'x'.repeat(501)}))});
+test('duplicate review identity is stable for the database uniqueness key',async()=>{const {reviewIdentity}=await modulePromise;assert.equal(reviewIdentity('u','m','o'),reviewIdentity('u','m','o'));assert.notEqual(reviewIdentity('u','m','o'),reviewIdentity('u','m','o2'))});
+test('undelivered orders are ineligible',async()=>{const {reviewEligibility}=await modulePromise;assert.equal(reviewEligibility({...delivered,status:'Preparing'},'u1','m1'),'undelivered')});
+test('cross-user order access is rejected',async()=>{const {reviewEligibility}=await modulePromise;assert.equal(reviewEligibility(delivered,'u2','m1'),'forbidden')});
+test('cross-user review modification is rejected',async()=>{const {canModifyReview}=await modulePromise;assert.equal(canModifyReview({userId:'u1'},'u2'),false);assert.equal(canModifyReview({userId:'u1'},'u1'),true)});
+test('meal ratings are calculated from actual reviews',async()=>{const {ratingStatistics}=await modulePromise;const stats=ratingStatistics([{mealId:'m1',rating:5,meal:{kitchenId:'k1'}},{mealId:'m1',rating:3,meal:{kitchenId:'k1'}}]);assert.deepEqual(stats.meals.get('m1'),{rating:4,reviewCount:2})});
+test('kitchen ratings are weighted across every individual review',async()=>{const {ratingStatistics}=await modulePromise;const stats=ratingStatistics([{mealId:'m1',rating:5,meal:{kitchenId:'k1'}},{mealId:'m2',rating:1,meal:{kitchenId:'k1'}},{mealId:'m2',rating:1,meal:{kitchenId:'k1'}}]);assert.deepEqual(stats.kitchens.get('k1'),{rating:2.3,reviewCount:3})});
+test('meals with no reviews have no generated statistic',async()=>{const {ratingStatistics}=await modulePromise;assert.equal(ratingStatistics([]).meals.get('m1'),undefined)});

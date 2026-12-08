@@ -1,14 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import {
-  Image,
   Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
 import { MealCard } from '../../src/components/MealCard';
-import { Badge,Header, Screen } from '../../src/components/ui';
+import { Badge,Header, Screen,RemoteImage} from '../../src/components/ui';
 import {CatalogState} from '../../src/components/CatalogState';
 import { useHomeViewModel } from '../../src/viewmodels/useHomeViewModel';
 
@@ -65,7 +64,7 @@ export default function Home() {
       </ScrollView>
       <View className="px-5">
         {featuredMeal?<View className="mb-6 h-40 overflow-hidden rounded-3xl">
-          <Image source={{uri:featuredMeal.image}} className="absolute inset-0 h-full w-full" resizeMode="cover"/>
+          <RemoteImage uri={featuredMeal.image} className="absolute inset-0 h-full w-full"/>
           <View className="flex-1 justify-center bg-black/30 p-5">
             <Text className="w-44 text-2xl font-black text-white">
               Real Home Cooking. Real People.

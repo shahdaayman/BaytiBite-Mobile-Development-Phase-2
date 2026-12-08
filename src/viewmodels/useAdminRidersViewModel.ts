@@ -3,7 +3,7 @@ import {adminService,Rider,AdminOrder} from '../services/admin';
 import {mapError,FriendlyError} from '../utils/errors';
 export function useAdminRidersViewModel(){
  const [riders,setRiders]=useState<Rider[]>([]),[orders,setOrders]=useState<AdminOrder[]>([]),[name,setName]=useState(''),[phone,setPhone]=useState(''),[editing,setEditing]=useState<Rider>(),[formVisible,setFormVisible]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState<FriendlyError|null>(null);
- async function refresh(){setLoading(true);try{const [r,o]=await Promise.all([adminService.riders(),adminService.orders()]);setRiders(r);setOrders(o.filter(x=>!x.deliveryAssignment&&x.status!=='Delivered'));setError(null)}catch(e){setError(mapError(e))}finally{setLoading(false)}}
+ async function refresh(){setLoading(true);try{const [r,o]=await Promise.all([adminService.riders(),adminService.orders({assignment:'unassigned'})]);setRiders(r);setOrders(o.items);setError(null)}catch(e){setError(mapError(e))}finally{setLoading(false)}}
  useEffect(()=>{void refresh()},[]);
  function startAdd(){setEditing(undefined);setName('');setPhone('');setError(null);setFormVisible(true)}
  function edit(r:Rider){setEditing(r);setName(r.name);setPhone(r.phone);setError(null);setFormVisible(true)}
