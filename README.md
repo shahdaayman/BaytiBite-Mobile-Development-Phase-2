@@ -10,27 +10,6 @@ Built for **26CSCI38H Mobile Application Development** at The British University
 | Mohamed Ahmed Mousa | 241348 | Cart, Checkout, Addresses; support and FAQs; customer and admin profiles; legal pages | Account, email, feature APIs, support, security and rate limits; schema, preferences, support and security migrations |
 | Mohamed Mokhtar | 241500 | Search, Favorites, order history and tracking, payments and reviews; admin dashboard, orders, customers, riders, payments, reviews, delivery settings and More | Admin, delivery, payments, reviews and server; reviews, delivery, admin and payment migrations; seed script |
 
----
-
-## Contents
-
-- [Features](#features)
-- [Tech stack](#tech-stack)
-- [Architecture](#architecture)
-- [Project structure](#project-structure)
-- [Data model](#data-model)
-- [Google API and device feature](#google-api-and-device-feature)
-- [Security](#security)
-- [Getting started](#getting-started)
-- [Environment variables](#environment-variables)
-- [API overview](#api-overview)
-- [Testing](#testing)
-- [Scripts](#scripts)
-- [Troubleshooting](#troubleshooting)
-- [Further documentation](#further-documentation)
-
----
-
 ## Features
 
 ### Customer
