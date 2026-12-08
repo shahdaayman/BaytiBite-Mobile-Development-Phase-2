@@ -1,0 +1,14 @@
+CREATE TYPE "PaymentMethod" AS ENUM ('CASH_ON_DELIVERY','ONLINE_CARD');
+CREATE TYPE "PaymentStatus" AS ENUM ('PENDING','PAID','FAILED','CANCELLED');
+CREATE TABLE "Payment" ("id" TEXT NOT NULL,"orderId" TEXT NOT NULL,"method" "PaymentMethod" NOT NULL,"amount" INTEGER NOT NULL,"currency" TEXT NOT NULL DEFAULT 'EGP',"status" "PaymentStatus" NOT NULL DEFAULT 'PENDING',"providerReference" TEXT,"providerTransactionId" TEXT,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL,"confirmedAt" TIMESTAMP(3),"confirmedById" TEXT,CONSTRAINT "Payment_pkey" PRIMARY KEY("id"),CONSTRAINT "Payment_amount_check" CHECK("amount">=0));
+CREATE TABLE "PaymentProviderEvent" ("id" TEXT NOT NULL,"providerEventId" TEXT NOT NULL,"paymentId" TEXT NOT NULL,"receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,CONSTRAINT "PaymentProviderEvent_pkey" PRIMARY KEY("id"));
+CREATE UNIQUE INDEX "Payment_orderId_key" ON "Payment"("orderId");
+CREATE UNIQUE INDEX "Payment_providerReference_key" ON "Payment"("providerReference");
+CREATE UNIQUE INDEX "Payment_providerTransactionId_key" ON "Payment"("providerTransactionId");
+CREATE INDEX "Payment_status_method_idx" ON "Payment"("status","method");
+CREATE UNIQUE INDEX "PaymentProviderEvent_providerEventId_key" ON "PaymentProviderEvent"("providerEventId");
+CREATE INDEX "PaymentProviderEvent_paymentId_receivedAt_idx" ON "PaymentProviderEvent"("paymentId","receivedAt");
+ALTER TABLE "Payment" ADD CONSTRAINT "Payment_orderId_fkey" FOREIGN KEY("orderId") REFERENCES "Order"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "Payment" ADD CONSTRAINT "Payment_confirmedById_fkey" FOREIGN KEY("confirmedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PaymentProviderEvent" ADD CONSTRAINT "PaymentProviderEvent_paymentId_fkey" FOREIGN KEY("paymentId") REFERENCES "Payment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+INSERT INTO "Payment" ("id","orderId","method","amount","currency","status","createdAt","updatedAt") SELECT gen_random_uuid()::text,"id",CASE WHEN "payment"='Card' THEN 'ONLINE_CARD'::"PaymentMethod" ELSE 'CASH_ON_DELIVERY'::"PaymentMethod" END,"total",'EGP','PENDING',"placedAt",CURRENT_TIMESTAMP FROM "Order";
