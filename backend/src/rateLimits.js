@@ -2,6 +2,24 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import { createClient } from 'redis';
 import { accountRateKey } from './security.js';
+
+export function registerOrderRateLimits(app, infrastructure) {
+  const keyGenerator = (req) => req.userId;
+  // Polling and browsing must not consume the allowance for creating orders.
+  app.get(['/checkout/quote', '/orders', '/orders/:id'], infrastructure.limiter({
+    windowMs: 60000,
+    limit: 120,
+    prefix: 'order-read',
+    keyGenerator,
+  }));
+  app.post('/orders', infrastructure.limiter({
+    windowMs: 15 * 60000,
+    limit: 10,
+    prefix: 'checkout',
+    keyGenerator,
+  }));
+}
+
 export async function createRateLimitInfrastructure(env = process.env) {
   let client = null;
   if (env.REDIS_URL) {

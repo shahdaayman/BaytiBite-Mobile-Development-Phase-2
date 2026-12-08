@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'EMAIL_UNVERIFIED'
   | 'OTP_INVALID'
   | 'OTP_RATE_LIMIT'
+  | 'RATE_LIMIT'
   | 'RESET_AUTH_INVALID'
   | 'EMAIL_DELIVERY'
   | 'SESSION_EXPIRED'
@@ -38,6 +39,7 @@ const friendly:Record<ErrorCode,FriendlyError>={
   EMAIL_UNVERIFIED:{title:'Email verification needed',message:'Verify your email before logging in.'},
   OTP_INVALID:{title:'Code not accepted',message:'The code is incorrect, expired, or has already been used. Request a new code if needed.'},
   OTP_RATE_LIMIT:{title:'Please wait',message:'Please wait before requesting or trying another code.'},
+  RATE_LIMIT:{title:'Please wait',message:'Too many requests. Please wait before trying again.'},
   RESET_AUTH_INVALID:{title:'Reset authorization expired',message:'Verify a new reset code and try again.'},
   EMAIL_DELIVERY:{title:'Email could not be sent',message:'We could not send the verification email. Please try again shortly.'},
   SESSION_EXPIRED:{title:'Session expired',message:'Please log in again to continue.'},

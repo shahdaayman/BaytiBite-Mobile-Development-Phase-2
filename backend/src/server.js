@@ -32,7 +32,7 @@ import {
   sessionAccepts,
   validateProductionEnv,
 } from './security.js';
-import { createRateLimitInfrastructure } from './rateLimits.js';
+import { createRateLimitInfrastructure, registerOrderRateLimits } from './rateLimits.js';
 import { integrityErrorResponse } from './dbErrors.js';
 import 'dotenv/config';
 import express from 'express';
@@ -154,12 +154,6 @@ const authLimit = rateInfrastructure.limiter({ windowMs: 60000, limit: 30, prefi
     windowMs: 15 * 60000,
     limit: 20,
     prefix: 'geocode',
-    keyGenerator: (req) => req.userId,
-  }),
-  checkoutLimit = rateInfrastructure.limiter({
-    windowMs: 15 * 60000,
-    limit: 10,
-    prefix: 'checkout',
     keyGenerator: (req) => req.userId,
   }),
   paymentInitiationLimit = rateInfrastructure.limiter({
@@ -570,7 +564,7 @@ app.use(
 app.use('/support/tickets', auth, customer, supportLimit);
 app.use('/reviews', reviewLimit);
 app.use('/geocode', geocodeLimit);
-app.use(['/checkout', '/orders'], checkoutLimit);
+registerOrderRateLimits(app, rateInfrastructure);
 app.use('/payments/orders', auth, customer, paymentInitiationLimit);
 registerFeatures(app, db, auth, fail);
 registerReviews(app, db, auth, fail);

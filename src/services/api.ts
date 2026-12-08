@@ -30,6 +30,7 @@ export async function api<T>(path:string, method='GET', body?:unknown):Promise<T
       if(path==='/auth/verify-reset-otp'&&response.status===400)throw new AppError('OTP_INVALID',detail,400);
       if(path==='/auth/reset-password'&&response.status===400)throw new AppError('RESET_AUTH_INVALID',detail,400);
       if((path==='/auth/verify-otp'||path==='/auth/resend-otp'||path==='/auth/verify-reset-otp'||path==='/auth/resend-reset-otp'||path==='/auth/forgot-password')&&response.status===429)throw new AppError('OTP_RATE_LIMIT',detail,429,Number(data?.retryAfter)||undefined);
+      if(response.status===429)throw new AppError('RATE_LIMIT',detail,429,Number(data?.retryAfter)||undefined);
       if((path==='/auth/signup'||path==='/auth/resend-otp')&&response.status===503)throw new AppError('EMAIL_DELIVERY',detail,503);
       if(path==='/geocode')throw new AppError('GEOCODING',detail,response.status);
       if(response.status===401){if(path==='/auth/login')throw new AppError('INVALID_CREDENTIALS',detail,401);await clearSession();throw new AppError('SESSION_EXPIRED',detail,401)}

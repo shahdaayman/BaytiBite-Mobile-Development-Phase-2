@@ -19,10 +19,10 @@ export default function Checkout() {
             <Ionicons name="home" size={22} color="#EF6C00" />
           </View>
           <View className="flex-1">
-            <Text className="font-bold">Home</Text>
-            <Text className="text-sm text-[#6E675E]">{vm.address}</Text>
+            <Text className="font-bold">{vm.address?'Selected delivery address':'Select delivery address'}</Text>
+            <Text className="text-sm text-[#6E675E]">{vm.address||'Choose or save an address to continue.'}</Text>
           </View>
-          <Text onPress={() => router.push("/addresses")} className="font-semibold text-orange">Change</Text>
+          <Text onPress={() => router.push("/addresses")} className="font-semibold text-orange">{vm.address?'Change':'Choose'}</Text>
         </View>
         <Text className="mb-3 text-lg font-bold text-ink">Delivery time</Text>
         <View className="mb-6 rounded-2xl border border-orange bg-white p-4">

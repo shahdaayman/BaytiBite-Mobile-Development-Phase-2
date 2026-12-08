@@ -30,6 +30,7 @@ export function useCheckoutViewModel() {
   useEffect(() => {
     void loadQuote();
   }, [state.cart]);
+  useEffect(() => { setError(null); }, [state.address]);
   const card = payment.methods.find((x) => x.id === 'ONLINE_CARD');
   return {
     address: state.address,
