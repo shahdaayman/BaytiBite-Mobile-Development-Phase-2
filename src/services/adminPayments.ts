@@ -1,0 +1,1 @@
+import {api} from './api';import type {AdminPaymentsResponse} from './admin';export const adminPaymentService={list:()=>api<AdminPaymentsResponse>('/admin/payments'),confirmCash:(id:string)=>api(`/admin/payments/${id}/confirm-cash`,'POST')};

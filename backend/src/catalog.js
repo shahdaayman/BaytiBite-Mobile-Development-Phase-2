@@ -1,0 +1,6 @@
+export function selectFeaturedMealId(meals){return meals.filter(meal=>meal.available&&meal.featuredRank!=null).sort((a,b)=>a.featuredRank-b.featuredRank||a.name.localeCompare(b.name)||a.id.localeCompare(b.id))[0]?.id??null}
+// Delivered quantity ranks first; meals with no delivered history rank at zero,
+// with name and id providing a stable fallback order.
+export function rankPopularMealIds(meals,deliveredItems,limit=4){const quantities=new Map();for(const item of deliveredItems)quantities.set(item.mealId,(quantities.get(item.mealId)??0)+item.quantity);return meals.filter(meal=>meal.available).sort((a,b)=>(quantities.get(b.id)??0)-(quantities.get(a.id)??0)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id)).slice(0,limit).map(meal=>meal.id)}
+export function kitchenStatistics(kitchens,meals,deliveredItems){const orderIds=new Map(kitchens.map(kitchen=>[kitchen.id,new Set()]));for(const item of deliveredItems)orderIds.get(item.meal.kitchenId)?.add(item.orderId);return new Map(kitchens.map(kitchen=>[kitchen.id,{completedOrders:orderIds.get(kitchen.id)?.size??0,dishCount:meals.filter(meal=>meal.kitchenId===kitchen.id&&meal.available).length}]))}
+export function unavailableCartMealIds(cart,meals){const availability=new Map(meals.map(meal=>[meal.id,meal.available]));return cart.filter(item=>availability.get(item.mealId)!==true).map(item=>item.mealId)}

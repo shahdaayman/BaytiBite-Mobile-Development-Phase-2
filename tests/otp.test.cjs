@@ -1,0 +1,15 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+
+const secret='otp-test-secret-that-is-at-least-32-characters';
+const userId='user-1';
+
+test('generates a cryptographically random six-digit OTP',async()=>{const {generateOtp}=await import('../backend/src/otp.js');for(let index=0;index<50;index++)assert.match(generateOtp(),/^\d{6}$/)});
+test('accepts the correct active OTP',async()=>{const {createChallenge,evaluateOtp}=await import('../backend/src/otp.js');const now=new Date();const {otp,data}=createChallenge(userId,secret,now);assert.equal(evaluateOtp({...data,failedAttempts:0,consumedAt:null},otp,secret,now).ok,true)});
+test('rejects an incorrect OTP',async()=>{const {createChallenge,evaluateOtp}=await import('../backend/src/otp.js');const now=new Date();const {otp,data}=createChallenge(userId,secret,now);const incorrect=otp==='999999'?'000000':'999999';assert.equal(evaluateOtp({...data,failedAttempts:0,consumedAt:null},incorrect,secret,now).reason,'incorrect')});
+test('rejects an expired OTP',async()=>{const {createChallenge,evaluateOtp}=await import('../backend/src/otp.js');const now=new Date();const {otp,data}=createChallenge(userId,secret,now);assert.equal(evaluateOtp({...data,expiresAt:new Date(now-1),failedAttempts:0,consumedAt:null},otp,secret,now).reason,'expired')});
+test('prevents OTP replay after consumption',async()=>{const {createChallenge,evaluateOtp}=await import('../backend/src/otp.js');const now=new Date();const {otp,data}=createChallenge(userId,secret,now);assert.equal(evaluateOtp({...data,failedAttempts:0,consumedAt:now},otp,secret,now).reason,'consumed')});
+test('rejects OTP after maximum attempts',async()=>{const {createChallenge,evaluateOtp,OTP_MAX_ATTEMPTS}=await import('../backend/src/otp.js');const now=new Date();const {otp,data}=createChallenge(userId,secret,now);assert.equal(evaluateOtp({...data,failedAttempts:OTP_MAX_ATTEMPTS,consumedAt:null},otp,secret,now).reason,'attempts')});
+test('enforces resend cooldown',async()=>{const {createChallenge,resendWaitSeconds}=await import('../backend/src/otp.js');const now=new Date();const {data}=createChallenge(userId,secret,now);assert.equal(resendWaitSeconds(data,now),60);assert.equal(resendWaitSeconds(data,new Date(now.getTime()+60000)),0)});
+test('rejects login for unverified users and permits verified users',async()=>{const {loginDecision}=await import('../backend/src/authPolicy.js');assert.equal(loginDecision({emailVerified:false},true),'unverified');assert.equal(loginDecision({emailVerified:true},true),'allowed');assert.equal(loginDecision({emailVerified:true},false),'invalid')});
+test('uses an injected Nodemailer transporter in automated tests',async()=>{const sent=[];const transporter={sendMail:async message=>{sent.push(message)}};const {createEmailService}=await import('../backend/src/email.js');const service=createEmailService({SMTP_FROM:'BaytiBite <test@example.com>'},transporter);await service.sendVerificationOtp('customer@example.com','123456');assert.equal(sent.length,1);assert.equal(sent[0].to,'customer@example.com');assert.match(sent[0].html,/123456/);assert.match(sent[0].html,/5 minutes/)});

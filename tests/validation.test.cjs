@@ -1,0 +1,14 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {validEmail,validPassword,passwordChecks,signupError,utf8ByteLength,cartTotal} = require('../.test-build/validation.js');
+test('invalid email is rejected', () => { assert.equal(validEmail('invalid-email'), false); assert.equal(validEmail('customer@example.com'), true); });
+test('strong password satisfies every requirement',()=>{const checks=passwordChecks('BaytiBite1!');assert.equal(validPassword('BaytiBite1!'),true);assert.ok(Object.values(checks).every(Boolean))});
+test('password requires an uppercase letter',()=>assert.equal(passwordChecks('baytibite1!').uppercase,false));
+test('password requires a lowercase letter',()=>assert.equal(passwordChecks('BAYTIBITE1!').lowercase,false));
+test('password requires a number',()=>assert.equal(passwordChecks('BaytiBite!').number,false));
+test('password requires a special character',()=>assert.equal(passwordChecks('BaytiBite1').special,false));
+test('password requires at least eight characters',()=>assert.equal(passwordChecks('Bb1!abc').minLength,false));
+test('password rejects values over 72 UTF-8 bytes',()=>{const password=`Bb1!${'é'.repeat(35)}`;assert.equal(utf8ByteLength(password),74);assert.equal(passwordChecks(password).maxBytes,false);assert.equal(validPassword(password),false)});
+test('signup rejects mismatched passwords',()=>assert.equal(signupError('Customer','customer@example.com','01012345678','BaytiBite1!','BaytiBite2!',true),'Passwords do not match.'));
+test('backend password policy matches frontend policy',async()=>{const backend=await import('../backend/src/password.js');for(const password of ['BaytiBite1!','baytibite1!','BAYTIBITE1!','BaytiBite!','BaytiBite1','Bb1!abc',`Bb1!${'é'.repeat(35)}`])assert.equal(backend.validPassword(password),validPassword(password),password)});
+test('cart calculates quantities and prices', () => assert.equal(cartTotal([{mealId:'a',quantity:2},{mealId:'b',quantity:1}],[{id:'a',price:80},{id:'b',price:60}]),220));
