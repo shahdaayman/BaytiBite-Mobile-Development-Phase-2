@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {AppError,mapError}=require('../.test-build/errors.js');
+const {AppError,mapError}=require('../.test-build/utils/errors.js');
 
 const cases=[
   ['CONFIGURATION','Service unavailable'],
