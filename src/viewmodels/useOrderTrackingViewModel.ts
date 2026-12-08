@@ -1,5 +1,6 @@
-import {useEffect,useState} from 'react';
-import { useAppStateRepository } from '../repositories/AppStateRepository';
+import {useEffect,useRef,useState} from 'react';
+import type {Order} from '../models/types';
+import {orderService} from '../services/orders';
 import {FriendlyError,logError,mapError} from '../utils/errors';
 
 export const trackingSteps = [
@@ -9,12 +10,15 @@ export const trackingSteps = [
   'Delivered',
 ] as const;
 
+// Polls the single order being tracked instead of reloading the whole application
+// state, so it also works for older orders that are not embedded in /state.
 export function useOrderTrackingViewModel(orderId?: string) {
-  const {state,refresh,hydrated}=useAppStateRepository();
+  const [order,setOrder]=useState<Order|undefined>();
+  const [hydrated,setHydrated]=useState(false);
   const [error,setError]=useState<FriendlyError|null>(null);
-  async function poll(){try{await refresh();setError(null)}catch(cause){logError('refresh order tracking',cause);setError(mapError(cause))}}
-  useEffect(()=>{let mounted=true;const timer=setInterval(()=>{void refresh().then(()=>{if(mounted)setError(null)}).catch(cause=>{logError('refresh order tracking',cause);if(mounted)setError(mapError(cause))})},15000);return ()=>{mounted=false;clearInterval(timer)}},[]);
-  const order = state.orders.find((item) => item.id === orderId);
+  const mounted=useRef(true);
+  async function poll(){if(!orderId)return;try{const value=await orderService.detail(orderId);if(mounted.current){setOrder(value);setError(null)}}catch(cause){logError('refresh order tracking',cause);if(mounted.current)setError(mapError(cause))}finally{if(mounted.current)setHydrated(true)}}
+  useEffect(()=>{mounted.current=true;void poll();const timer=setInterval(()=>{void poll()},15000);return ()=>{mounted.current=false;clearInterval(timer)}},[orderId]);
   return {
     order,
     hydrated,error,retry:()=>{void poll()},

@@ -1,12 +1,13 @@
 import { router,useFocusEffect } from 'expo-router';
 import {useCallback} from 'react';
 import {ActivityIndicator,Pressable,ScrollView,Text,View} from 'react-native';
-import { Badge, Header, MealImage, Screen } from '../../src/components/ui';
+import { Badge, Header, LoadMore, MealImage, Screen } from '../../src/components/ui';
+import {ErrorMessage} from '../../src/components/ErrorMessage';
 import { useOrderHistoryViewModel } from '../../src/viewmodels/useOrderHistoryViewModel';
 
 export default function Orders() {
   const vm = useOrderHistoryViewModel();
-  useFocusEffect(useCallback(()=>{void vm.refreshReviewEligibility()},[]));
+  useFocusEffect(useCallback(()=>{void vm.refreshReviewEligibility()},[vm.filter]));
 
   return (
     <Screen>
@@ -20,7 +21,7 @@ export default function Orders() {
           className="mb-5"
           contentContainerClassName="pr-5"
         >
-          {['All', 'Ongoing', 'Delivered'].map((x) => (
+          {vm.filters.map((x) => (
             <Pressable key={x} onPress={() => vm.setFilter(x)}>
               <Badge active={vm.filter === x}>{x}</Badge>
             </Pressable>
@@ -73,16 +74,18 @@ export default function Orders() {
                   {isComplete ? 'Reorder' : 'Track'}
                 </Text>
               </Pressable>
-              {order.status==='Delivered'?<View className="mt-2 w-full border-t border-[#F0E5D4] pt-2">{order.items.map(item=>{const eligible=vm.reviewFor(order.id,item.mealId),itemMeal=vm.mealFor(item.mealId);if(!eligible)return null;return <Pressable key={item.mealId} onPress={()=>router.push({pathname:'/review',params:{orderId:order.id,mealId:item.mealId,reviewId:eligible.review?.id??'',rating:String(eligible.review?.rating??''),comment:eligible.review?.comment??''}})} className="mb-1 flex-row items-center justify-between py-1"><Text numberOfLines={1} className="mr-2 flex-1 text-xs text-[#6E675E]">{itemMeal?.name??eligible.mealName}</Text><Text className="text-xs font-bold text-orange">{eligible.review?'Edit review':'Write a review'}</Text></Pressable>})}</View>:null}
+              {order.status==='Delivered'?<View className="mt-2 w-full border-t border-[#F0E5D4] pt-2">{order.items.map(item=>{const eligible=vm.reviewFor(order.id,item.mealId),itemMeal=vm.mealFor(item.mealId);if(!eligible)return null;return <Pressable key={item.mealId} onPress={()=>router.push({pathname:'/review',params:{orderId:order.id,mealId:item.mealId,reviewId:eligible.review?.id??'',rating:String(eligible.review?.rating??''),comment:eligible.review?.comment??''}})} className="mb-1 flex-row items-center justify-between py-1"><Text numberOfLines={1} className="mr-2 flex-1 text-xs text-[#6E675E]">{itemMeal?.name??'Ordered meal'}</Text><Text className="text-xs font-bold text-orange">{eligible.review?'Edit review':'Write a review'}</Text></Pressable>})}</View>:null}
             </View>
           );
         })}
 
-        {!vm.orders.length && (
+        {vm.error?<View className="mb-4"><ErrorMessage error={vm.error}/><Pressable accessibilityRole="button" onPress={()=>void vm.refresh()} className="self-start rounded-xl bg-white px-4 py-2"><Text className="font-bold text-orange">Try again</Text></Pressable></View>:null}
+        {!vm.error && !vm.orders.length && (
           <Text className="py-16 text-center text-[#6E675E]">
             No orders in this section yet.
           </Text>
         )}
+        <LoadMore hasMore={vm.hasMore} loading={vm.loadingMore} error={vm.loadMoreError} onPress={()=>void vm.loadMore()} />
       </View>
       ):null}
     </Screen>

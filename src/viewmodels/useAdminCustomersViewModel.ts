@@ -1,1 +1,10 @@
-import {useEffect,useState} from 'react';import {adminService,AdminCustomer} from '../services/admin';import {FriendlyError,mapError} from '../utils/errors';export function useAdminCustomersViewModel(){const [items,setItems]=useState<AdminCustomer[]>([]),[error,setError]=useState<FriendlyError|null>(null),[loading,setLoading]=useState(true);async function refresh(){setLoading(true);try{setItems(await adminService.customers())}catch(e){setError(mapError(e))}finally{setLoading(false)}}useEffect(()=>{void refresh()},[]);return {items,error,loading,refresh}}
+import {useState} from 'react';
+import {adminService,AdminCustomer} from '../services/admin';
+import {useDebouncedValue} from './useDebouncedValue';
+import {usePaginatedList} from './usePaginatedList';
+export function useAdminCustomersViewModel(){
+ const [query,setQuery]=useState('');const search=useDebouncedValue(query.trim());
+ const list=usePaginatedList<AdminCustomer>(cursor=>adminService.customers(search,cursor),[search]);
+ return {items:list.items,query,setQuery,searching:!!search,error:list.error,loading:list.loading,refresh:list.refresh,hasMore:list.hasMore,loadingMore:list.loadingMore,loadMoreError:list.loadMoreError,loadMore:list.loadMore,
+  joinedLabel:(customer:AdminCustomer)=>`${customer.emailVerified?'Verified':'Unverified'} · ${customer._count.orders} orders · Joined ${new Date(customer.createdAt).toLocaleDateString()}`};
+}

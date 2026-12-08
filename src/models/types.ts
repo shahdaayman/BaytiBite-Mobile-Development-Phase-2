@@ -27,7 +27,6 @@ export type Kitchen = {
   reviews: number;
 };
 export type Review = {id:string;rating:number;comment:string|null;createdAt:string;updatedAt:string;user:{id:string;name:string}};
-export type EligibleReviewItem = {orderId:string;mealId:string;mealName:string;mealImage:string;placedAt:string;review:{id:string;rating:number;comment:string|null}|null};
 export type CartItem = { mealId: string; quantity: number };
 export type OrderStatus =
   'Confirmed' | 'Preparing' | 'Out for delivery' | 'Delivered' | 'Cancelled';

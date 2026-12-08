@@ -18,3 +18,19 @@ export function signupError(name: string, email: string, phone: string, password
 export function cartTotal(items: {mealId: string; quantity: number}[], meals: {id: string; price: number}[]): number {
   return items.reduce((sum, item) => sum + (meals.find(meal => meal.id === item.mealId)?.price ?? 0) * item.quantity, 0);
 }
+
+// Client-side hint for administrator image addresses. The backend performs the
+// authoritative check (private networks, approved hosts); this only catches obvious
+// mistakes before a request is sent.
+export function imageUrlProblem(value:string,label='Image URL'):string|null{
+  const raw=value.trim();
+  if(!raw)return `${label} is required.`;
+  if(raw.length>1000)return `${label} must be 1000 characters or fewer.`;
+  let url:URL;
+  try{url=new URL(raw)}catch{return `${label} is not a valid web address.`}
+  if(url.protocol!=='https:')return `${label} must start with https://.`;
+  if(url.username||url.password)return `${label} must not contain a username or password.`;
+  const host=url.hostname.toLowerCase();
+  if(host==='localhost'||host.endsWith('.local')||!host.includes('.'))return `${label} must point to a public image host.`;
+  return null;
+}
