@@ -1,0 +1,14 @@
+import type {Kitchen,Meal} from '../models/types';
+import {AppError} from './errors';
+export type Catalog={meals:Meal[];kitchens:Kitchen[];categories:string[];featuredMeal:Meal|undefined;popularMeals:Meal[]};
+export type CatalogStatus='idle'|'loading'|'success'|'empty'|'error';
+const object=(value:unknown):Record<string,unknown>=>{if(!value||typeof value!=='object')throw new AppError('SERVER','Catalog item is invalid.');return value as Record<string,unknown>};
+const string=(value:unknown)=>{if(typeof value!=='string')throw new AppError('SERVER','Catalog text is invalid.');return value};
+const number=(value:unknown)=>{if(typeof value!=='number'||!Number.isFinite(value))throw new AppError('SERVER','Catalog number is invalid.');return value};
+const nullableNumber=(value:unknown)=>value===null?null:number(value);
+const boolean=(value:unknown)=>{if(typeof value!=='boolean')throw new AppError('SERVER','Catalog flag is invalid.');return value};
+const strings=(value:unknown)=>{if(!Array.isArray(value)||value.some(item=>typeof item!=='string'))throw new AppError('SERVER','Catalog list is invalid.');return value as string[]};
+function meal(value:unknown):Meal{const item=object(value);return {id:string(item.id),name:string(item.name),cookId:string(item.cookId),cook:string(item.cook),price:number(item.price),rating:nullableNumber(item.rating),reviews:number(item.reviews),category:string(item.category),image:string(item.image),description:string(item.description),ingredients:strings(item.ingredients),tags:strings(item.tags),available:boolean(item.available)}}
+function kitchen(value:unknown):Kitchen{const item=object(value);return {id:string(item.id),name:string(item.name),avatar:string(item.avatar),banner:string(item.banner),verified:boolean(item.verified),completedOrders:number(item.completedOrders),dishCount:number(item.dishCount),years:number(item.years),description:string(item.description),rating:nullableNumber(item.rating),reviews:number(item.reviews)}}
+export function mapCatalogResponse(value:unknown):Catalog{const data=object(value);if(!Array.isArray(data.meals)||!Array.isArray(data.kitchens)||!Array.isArray(data.categories)||data.categories.some(category=>typeof category!=='string')||!Array.isArray(data.popularMealIds)||data.popularMealIds.some(id=>typeof id!=='string')||(data.featuredMealId!==null&&typeof data.featuredMealId!=='string'))throw new AppError('SERVER','Catalog response is invalid.');const meals=data.meals.map(meal);const byId=new Map(meals.map(item=>[item.id,item]));return {meals,kitchens:data.kitchens.map(kitchen),categories:data.categories as string[],featuredMeal:data.featuredMealId?byId.get(data.featuredMealId):undefined,popularMeals:(data.popularMealIds as string[]).flatMap(id=>{const item=byId.get(id);return item?[item]:[]})}}
+export function catalogStatusFor(catalog:Catalog):CatalogStatus{return catalog.meals.length?'success':'empty'}
