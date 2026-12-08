@@ -1,0 +1,367 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+  ONLINE_CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model User {
+  id                      String                       @id @default(uuid())
+  email                   String                       @unique
+  passwordHash            String
+  name                    String
+  phone                   String
+  emailVerified           Boolean                      @default(false)
+  role                    UserRole                     @default(CUSTOMER)
+  createdAt               DateTime                     @default(now())
+  sessionVersion          Int                          @default(0)
+  verificationChallenges  EmailVerificationChallenge[]
+  passwordResetChallenges PasswordResetChallenge[]
+  preference              UserPreference?
+  state                   UserState?
+  addresses               Address[]
+  orders                  Order[]
+  favorites               Favorite[]
+  cart                    CartItem[]
+  reviews                 Review[]
+  statusUpdates           OrderStatusHistory[]
+  reviewModerations       ReviewModeration[]
+  confirmedPayments       Payment[]                    @relation("PaymentConfirmedBy")
+  supportTickets          SupportTicket[]              @relation("CustomerSupportTickets")
+  supportMessages         SupportMessage[]             @relation("SupportMessageSender")
+  authSessions            AuthSession[]
+}
+
+model AuthSession {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model UserPreference {
+  userId            String   @id
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderUpdateEmails Boolean  @default(true)
+  promotionalEmails Boolean  @default(false)
+  updatedAt         DateTime @updatedAt
+}
+
+model PasswordResetChallenge {
+  id                  String    @id @default(uuid())
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpHash             String
+  expiresAt           DateTime
+  failedAttempts      Int       @default(0)
+  sentAt              DateTime  @default(now())
+  resendAvailableAt   DateTime
+  otpVerifiedAt       DateTime?
+  resetTokenHash      String?   @unique
+  resetTokenExpiresAt DateTime?
+  consumedAt          DateTime?
+  createdAt           DateTime  @default(now())
+
+  @@index([userId, consumedAt, createdAt])
+  @@index([userId, sentAt])
+}
+
+model EmailVerificationChallenge {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpHash           String
+  expiresAt         DateTime
+  failedAttempts    Int       @default(0)
+  sentAt            DateTime  @default(now())
+  resendAvailableAt DateTime
+  consumedAt        DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([userId, consumedAt, createdAt])
+}
+
+model Kitchen {
+  id      String @id
+  name    String
+  details Json
+  meals   Meal[]
+}
+
+model Category {
+  name  String @id
+  meals Meal[]
+}
+
+model Meal {
+  id           String      @id
+  name         String
+  kitchenId    String
+  kitchen      Kitchen     @relation(fields: [kitchenId], references: [id])
+  categoryName String
+  category     Category    @relation(fields: [categoryName], references: [name])
+  price        Int
+  featuredRank Int?
+  available    Boolean     @default(true)
+  archived     Boolean     @default(false)
+  details      Json
+  favorites    Favorite[]
+  cart         CartItem[]
+  orderItems   OrderItem[]
+  reviews      Review[]
+
+  @@index([featuredRank])
+}
+
+model Favorite {
+  userId String
+  mealId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meal   Meal   @relation(fields: [mealId], references: [id])
+
+  @@id([userId, mealId])
+}
+
+model CartItem {
+  userId   String
+  mealId   String
+  quantity Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meal     Meal   @relation(fields: [mealId], references: [id])
+
+  @@id([userId, mealId])
+}
+
+model Address {
+  id        String @id @default(uuid())
+  userId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  address   String
+  phone     String
+  latitude  Float?
+  longitude Float?
+}
+
+model Order {
+  id                  String               @id @default(uuid())
+  userId              String
+  user                User                 @relation(fields: [userId], references: [id])
+  address             String
+  payment             String
+  total               Int
+  subtotal            Int                  @default(0)
+  deliveryFee         Int                  @default(20)
+  estimatedMinMinutes Int                  @default(30)
+  estimatedMaxMinutes Int                  @default(45)
+  status              String               @default("Confirmed")
+  placedAt            DateTime             @default(now())
+  items               OrderItem[]
+  reviews             Review[]
+  statusHistory       OrderStatusHistory[]
+  deliveryAssignment  DeliveryAssignment?
+  paymentRecord       Payment?
+  supportTickets      SupportTicket[]
+}
+
+model SupportTicket {
+  id         String              @id @default(uuid())
+  customerId String
+  customer   User                @relation("CustomerSupportTickets", fields: [customerId], references: [id], onDelete: Cascade)
+  orderId    String?
+  order      Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  subject    String
+  category   String
+  status     SupportTicketStatus @default(OPEN)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  resolvedAt DateTime?
+  messages   SupportMessage[]
+
+  @@index([customerId, createdAt])
+  @@index([status, updatedAt])
+  @@index([orderId])
+}
+
+model SupportMessage {
+  id        String        @id @default(uuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User          @relation("SupportMessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+  message   String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+  @@index([senderId])
+}
+
+model FrequentlyAskedQuestion {
+  id           String   @id @default(uuid())
+  question     String
+  answer       String
+  category     String
+  displayOrder Int      @default(0)
+  published    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([published, displayOrder])
+  @@index([category, displayOrder])
+}
+
+model Payment {
+  id                    String                 @id @default(uuid())
+  orderId               String                 @unique
+  order                 Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method                PaymentMethod
+  amount                Int
+  currency              String                 @default("EGP")
+  status                PaymentStatus          @default(PENDING)
+  providerReference     String?                @unique
+  providerTransactionId String?                @unique
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  confirmedAt           DateTime?
+  confirmedById         String?
+  confirmedBy           User?                  @relation("PaymentConfirmedBy", fields: [confirmedById], references: [id])
+  providerEvents        PaymentProviderEvent[]
+  initiationState       String                 @default("IDLE")
+  initiationKey         String?                @unique
+  initiationStartedAt   DateTime?
+
+  @@index([status, method])
+}
+
+model PaymentProviderEvent {
+  id              String   @id @default(uuid())
+  providerEventId String   @unique
+  paymentId       String
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  receivedAt      DateTime @default(now())
+
+  @@index([paymentId, receivedAt])
+}
+
+model OrderStatusHistory {
+  id             String   @id @default(uuid())
+  orderId        String
+  previousStatus String
+  newStatus      String
+  updatedById    String
+  createdAt      DateTime @default(now())
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  updatedBy      User     @relation(fields: [updatedById], references: [id])
+
+  @@index([orderId, createdAt])
+}
+
+model DeliveryConfig {
+  id             String   @id @default("default")
+  deliveryFee    Int      @default(20)
+  minimumMinutes Int      @default(30)
+  maximumMinutes Int      @default(45)
+  updatedAt      DateTime @updatedAt
+}
+
+model Rider {
+  id          String               @id @default(uuid())
+  name        String
+  phone       String
+  available   Boolean              @default(true)
+  assignments DeliveryAssignment[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model DeliveryAssignment {
+  id          String    @id @default(uuid())
+  orderId     String    @unique
+  riderId     String
+  assignedAt  DateTime  @default(now())
+  completedAt DateTime?
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rider       Rider     @relation(fields: [riderId], references: [id])
+
+  @@index([riderId, completedAt])
+}
+
+model Review {
+  id         String            @id @default(uuid())
+  userId     String
+  mealId     String
+  orderId    String
+  rating     Int
+  comment    String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meal       Meal              @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  moderation ReviewModeration?
+
+  @@unique([userId, mealId, orderId])
+  @@index([mealId, createdAt])
+  @@index([orderId])
+}
+
+model ReviewModeration {
+  id          String   @id @default(uuid())
+  reviewId    String   @unique
+  moderatorId String
+  reason      String
+  createdAt   DateTime @default(now())
+  review      Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  moderator   User     @relation(fields: [moderatorId], references: [id])
+
+  @@index([moderatorId, createdAt])
+}
+
+model OrderItem {
+  orderId   String
+  mealId    String
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  meal      Meal   @relation(fields: [mealId], references: [id])
+  quantity  Int
+  unitPrice Int
+
+  @@id([orderId, mealId])
+}
+
+model UserState {
+  userId  String @id
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address String @default("")
+  payment String @default("Cash on delivery")
+}
